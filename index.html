@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日一句 - 意象与文学</title>
+    <style>
+        :root { 
+            --bg-gradient: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            --box-bg: rgba(255, 255, 255, 0.5);
+            --text-color: #2c3e50;
+            --accent-color: #7f8c8d;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'PingFang SC', 'STHeiti', serif; overflow: hidden; background: #ffffff; }
+
+        body::before {
+            content: "";
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3%3Cfilter id='noiseFilter'%3%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3%3C/filter%3%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3%3C/svg%3");
+            opacity: 0.04; pointer-events: none; z-index: 5;
+        }
+
+        #bg-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: var(--bg-gradient); 
+            z-index: 1; transition: opacity 1.2s ease-in-out; opacity: 0; 
+        }
+
+        .container { 
+            position: relative; z-index: 10; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            height: 100%; padding: 20px; text-align: center; color: var(--text-color); 
+        }
+
+        .deco-text {
+            position: absolute; left: 40px; top: 50%; transform: translateY(-50%);
+            writing-mode: vertical-rl; text-orientation: mixed;
+            font-size: 0.7rem; letter-spacing: 8px; color: #bbb;
+            text-transform: uppercase; font-weight: 300;
+        }
+
+        .cover-card {
+            margin-bottom: 50px;
+            padding: 10px 40px;
+            border-left: 1px solid #ddd;
+            text-align: left;
+            transition: all 0.8s ease;
+        }
+
+        .lunar-date {
+            font-size: 1.4rem;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            font-weight: 300;
+            color: #333;
+        }
+
+        .almanac-box {
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            color: #888;
+            margin-top: 8px;
+        }
+
+        .almanac-box b { color: #333; margin-right: 10px; font-weight: 600; }
+
+        .quote-box { 
+            max-width: 650px; padding: 60px; 
+            background: var(--box-bg); 
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.04);
+            opacity: 0; transform: translateY(30px); transition: all 1.2s cubic-bezier(0.22, 1, 0.36, 1); 
+            display: none; 
+        }
+
+        .quote-box.visible { opacity: 1; transform: translateY(0); display: block; }
+
+        .quote-text { font-size: 1.7rem; line-height: 2; margin-bottom: 40px; font-weight: 300; letter-spacing: 2px; }
+
+        .quote-info { font-size: 0.9rem; opacity: 0.6; font-style: italic; letter-spacing: 2px; }
+
+        #generate-btn { 
+            padding: 18px 50px; font-size: 0.9rem; 
+            background: #ffffff; color: #444; 
+            border: 1px solid #eee; border-radius: 40px; 
+            cursor: pointer; transition: all 0.5s ease; outline: none;
+            letter-spacing: 5px; text-indent: 5px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+            z-index: 20;
+        }
+
+        #generate-btn:hover { border-color: #333; background: #333; color: #fff; transform: scale(1.05); }
+        .fade-out { opacity: 0 !important; transform: translateY(-20px) !important; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="bg-overlay"></div>
+    <div id="deco-label" class="deco-text">每日寄语 · 贰零贰陆</div>
+
+    <div class="container">
+        <div id="cover-card" class="cover-card">
+            <div id="lunar-text" class="lunar-date">...</div>
+            <div id="almanac-text" class="almanac-box">
+                <span id="almanac-type"><b>宜</b></span> <span id="almanac-content">...</span>
+            </div>
+        </div>
+
+        <button id="generate-btn">开启今日寄语</button>
+
+        <div id="quote-container" class="quote-box">
+            <div id="quote-text" class="quote-text">...</div>
+            <div id="quote-info" class="quote-info">...</div>
+        </div>
+    </div>
+
+    <script>
+        const themes = {
+            "spring": { bg: "linear-gradient(135deg, #FFF5F7 0%, #FFD1DC 100%)", box: "rgba(255, 182, 193, 0.3)", text: "#5D232E", accent: "#8B4D58" },
+            "nature": { bg: "linear-gradient(135deg, #F0FDF4 0%, #C1E1C1 100%)", box: "rgba(167, 201, 167, 0.3)", text: "#1B3317", accent: "#3D6636" },
+            "melancholy": { bg: "linear-gradient(135deg, #F0F8FF 0%, #B0C4DE 100%)", box: "rgba(146, 168, 192, 0.3)", text: "#1E3131", accent: "#3A6073" },
+            "library": { bg: "linear-gradient(135deg, #FAF9F6 0%, #D2B48C 100%)", box: "rgba(193, 170, 140, 0.3)", text: "#2E1D1B", accent: "#523634" },
+            "philosophy": { bg: "linear-gradient(135deg, #F5F5F5 0%, #CCCCCC 100%)", box: "rgba(180, 180, 180, 0.3)", text: "#222222", accent: "#555555" },
+            "moon": { bg: "linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)", box: "rgba(252, 211, 77, 0.2)", text: "#5D2A0C", accent: "#8B4513" },
+            "inspiration": { bg: "linear-gradient(135deg, #FFF7ED 0%, #FFDAB9 100%)", box: "rgba(255, 200, 150, 0.3)", text: "#5E2F0D", accent: "#8B4513" }
+        };
+
+        const quotes = [
+            { text: "为什么坐在你面前，就像站在湖边，细细的水雾就扯地连天。", author: "冯唐", source: "《水》", tag: "melancholy" },
+            { text: "在这个世界上，只有一种真正的英雄主义，那就是在认清生活的真相后，依然热爱它。", author: "罗曼·罗兰", source: "《米开朗基罗传》", tag: "inspiration" },
+            { text: "我步入丛林，因为我希望生活得有意义，我希望活得深刻。", author: "梭罗", source: "《瓦尔登湖》", tag: "nature" },
+            { text: "博学之，审问之，慎思之，明辨之，笃行之。", author: "孔子", source: "《礼记·中庸》", tag: "library" },
+            { text: "满地都是六便士，他却抬头看见了月亮。", author: "毛姆", source: "《月亮与六便士》", tag: "moon" },
+            { text: "春水初生，春林初盛，春风十里，不如你。", author: "冯唐", source: "《三十六大》", tag: "spring" },
+            { text: "深情若是一桩死罪，我愿意粉身碎骨。", author: "简媜", source: "《水问》", tag: "melancholy" },
+            { text: "我心里一直都在暗暗设想，天堂应该是图书馆的模样。", author: "博尔赫斯", source: "《关于天赐之诗的诗》", tag: "library" },
+            { text: "如果有来生，要做一棵树，站成永恒，没有悲欢的姿势。", author: "三毛", source: "《说给自己听》", tag: "nature" },
+            { text: "你在我身边，月亮才是圆的。", author: "冯唐", source: "《春》", tag: "moon" },
+            { text: "岁月极美，在于它必然的流逝。春花、秋月、夏日、冬雪。", author: "三毛", source: "《兰屿之歌》", tag: "spring" },
+            { text: "月色真美。", author: "夏目漱石", source: "《译意》", tag: "moon" },
+            { text: "迷失的人迷失了，相逢的人会再相逢。", author: "村上春树", source: "《挪威的森林》", tag: "nature" },
+            { text: "我所有的自负皆来自我的自卑，所有的英雄气概皆来自我的软弱。", author: "马尔克斯", source: "《苦妓回忆录》", tag: "melancholy" },
+            { text: "只要想起一生中后悔的事，梅花便落满了南山。", author: "张枣", source: "《镜中》", tag: "spring" }
+        ];
+
+        // --- 初始化核心 ---
+        function initApp() {
+            const today = new Date();
+            const dateSeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+
+            // 1. 农历处理
+            try {
+                const options = { calendar: 'chinese', month: 'long', day: 'numeric' };
+                const formatter = new Intl.DateTimeFormat('zh-Hans-CN-u-ca-chinese', options);
+                const parts = formatter.formatToParts(today);
+                let month = "", day = "";
+                parts.forEach(p => {
+                    if(p.type === 'month') month = p.value;
+                    if(p.type === 'day') day = p.value;
+                });
+                const chineseDays = ["", "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十", "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"];
+                const weekDays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+                document.getElementById('lunar-text').textContent = month + chineseDays[parseInt(day)] + " " + weekDays[today.getDay()];
+            } catch(e) {
+                document.getElementById('lunar-text').textContent = "今日 · 宜静心";
+            }
+
+            // 2. 宜忌
+            const yiList = ["听雨", "赏花", "会友", "静心", "读诗", "散步", "发呆", "执笔", "观云", "品茗", "寻幽", "独处", "望远", "自省"];
+            const jiList = ["囿于记忆", "止步不前", "盲目跟风", "自我怀疑", "虚度光阴", "犹豫不决", "沉溺往事", "随波逐流", "孤芳自赏", "闭门造车"];
+            const type = (dateSeed % 2 === 0) ? "宜" : "忌";
+            const content = (type === "宜") ? yiList[dateSeed % yiList.length] : jiList[dateSeed % jiList.length];
+            document.getElementById('almanac-type').innerHTML = `<b>${type}</b>`;
+            document.getElementById('almanac-content').textContent = content;
+
+            // 3. 用户指纹与名言
+            let userSeed = localStorage.getItem('userUniqueSeed');
+            if (!userSeed) {
+                userSeed = Math.floor(Math.random() * 1000000);
+                localStorage.setItem('userUniqueSeed', userSeed);
+            }
+            const dailyQuoteIndex = (dateSeed + parseInt(userSeed)) % quotes.length;
+            const currentQuote = quotes[dailyQuoteIndex];
+            const theme = themes[currentQuote.tag] || themes.philosophy;
+
+            // 4. 应用主题
+            const root = document.documentElement;
+            root.style.setProperty('--bg-gradient', theme.bg);
+            root.style.setProperty('--box-bg', theme.box);
+            root.style.setProperty('--text-color', theme.text);
+            root.style.setProperty('--accent-color', theme.accent);
+
+            document.getElementById('quote-text').textContent = currentQuote.text;
+            document.getElementById('quote-info').textContent = currentQuote.author + " · " + currentQuote.source;
+        }
+
+        // 立即执行初始化
+        initApp();
+
+        document.getElementById('generate-btn').addEventListener('click', function() {
+            this.classList.add('fade-out');
+            document.getElementById('cover-card').classList.add('fade-out');
+            document.getElementById('deco-label').classList.add('fade-out');
+            setTimeout(() => {
+                this.style.display = 'none';
+                document.getElementById('cover-card').style.display = 'none';
+                document.getElementById('bg-overlay').style.opacity = 1;
+                document.getElementById('quote-container').classList.add('visible');
+            }, 600);
+        });
+    </script>
+</body>
+</html>
